@@ -32,7 +32,7 @@ pub fn main(init: std.process.Init) !void {
     const scrollRoot: zui.Id = .id("root");
     var search = zui.TextInputState.init(init.gpa);
     defer search.deinit();
-
+    search.setText(@embedFile("assets/test.txt"));
     while (!app.quit) {
         app.begin();
         defer app.end();
