@@ -69,7 +69,7 @@ pub fn init(alloc: std.mem.Allocator, options: Options) !Self {
         log.warn("Failed to start text input for this window {}: {?s}.", .{ window.getId() catch unreachable, sdl3.errors.get() });
     };
 
-    _ = try window.createPopup(100, 100, 200, 200, .{ .popup_menu = true });
+    // _ = try window.createPopup(100, 100, 200, 200, .{ .popup_menu = true });
 
     return .{
         .alloc = alloc,
@@ -122,6 +122,12 @@ fn mapKey(raw: u32) ?Backend.Key {
         ext | 0x51 => .down,
         ext | 0x52 => .up,
         ext | 0x58 => .kp_enter,
+        ext | 0xE0 => .left_control,
+        ext | 0xE1 => .left_shift,
+        ext | 0xE2 => .left_alt,
+        ext | 0xE4 => .right_control,
+        ext | 0xE5 => .right_shift,
+        ext | 0xE6 => .right_alt,
         else => null,
     };
 }
@@ -170,7 +176,6 @@ pub fn pollEvents(self: *Self, alloc: std.mem.Allocator, events: *std.ArrayList(
                     events.append(alloc, .{ .text = cp }) catch @panic("OOM");
                 }
             },
-
             else => |k| {
                 log.debug("EVENT: {}", .{k});
             },
@@ -209,6 +214,20 @@ fn setColor(self: *Self, color: Backend.Rgba) void {
         .b = color.b,
         .a = color.a,
     }) catch {};
+}
+
+pub fn getClipboard(_: *Self, alloc: std.mem.Allocator) ?[]u8 {
+    const t = sdl3.clipboard.getText() catch return null;
+    defer sdl3.free(t.ptr);
+    return alloc.dupe(u8, std.mem.span(t.ptr)) catch null;
+}
+
+pub fn setClipboard(self: *Self, text: []const u8) void {
+    const z = self.alloc.dupeZ(u8, text) catch return;
+    defer self.alloc.free(z);
+    sdl3.clipboard.setText(z) catch {
+        log.warn("Failed to set clipboard: {?s}.", .{sdl3.errors.get()});
+    };
 }
 
 /// `roundness` follows raylib: 0..1 of half the shorter side. SDL has no rounded rect,

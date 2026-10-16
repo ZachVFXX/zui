@@ -60,6 +60,9 @@ pub const App = struct {
     released: bool = false,
     down: bool = false,
 
+    ctrl: bool = false,
+    shift: bool = false,
+
     // Mouse wheel delta for the current frame
     scroll_delta: Backend.Vec2 = .{ .x = 0, .y = 0 },
     // Map container node IDs to their current scroll state
@@ -157,6 +160,11 @@ pub const App = struct {
                     self.released = true;
                     self.down = false;
                 }
+            },
+            .key => |k| switch (k.code) {
+                .left_control, .right_control => self.ctrl = k.down,
+                .left_shift, .right_shift => self.shift = k.down,
+                else => {},
             },
             .resize => |size| {
                 self.window_size = .{ .x = size.x, .y = size.y };

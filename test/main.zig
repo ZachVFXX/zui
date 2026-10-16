@@ -10,9 +10,11 @@ pub fn main(init: std.process.Init) !void {
         .width = 800,
         .height = 600,
     });
+
     defer rl.deinit();
     var app = App.init(init.gpa, rl.to_backend(), .{});
     defer app.deinit();
+    try rl.font_renderer.addFontFile("/home/zach/dev/zui/test/assets/NotoSans-Regular.ttf", "Noto Sans", 0);
 
     var img_bytes: [100 * 100 * 4]u8 = undefined;
     @memset(&img_bytes, 0xFF);
@@ -82,7 +84,7 @@ pub fn main(init: std.process.Init) !void {
                 .bg = .animate(app.palette.surface_raised, .fast),
             },
         });
-        // app.text(.id("l"), @embedFile("assets/test.txt"), .{});
+        app.text(.id("l"), @embedFile("assets/test.txt"), .{});
         app.endScroll(scrollUTF);
 
         if (app.slider(.id("volume"), .{

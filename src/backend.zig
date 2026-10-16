@@ -65,6 +65,9 @@ pub const VTable = struct {
     measureText: *const fn (ptr: *anyopaque, text: []const u8, font_id: FontId, font_size: u32, max_w: ?f32) Vec2,
     render: *const fn (ptr: *anyopaque, cmds: []const DrawCmd) void,
 
+    getClipboard: *const fn (ptr: *anyopaque, alloc: std.mem.Allocator) ?[]u8,
+    setClipboard: *const fn (ptr: *anyopaque, text: []const u8) void,
+
     createTexture: *const fn (ptr: *anyopaque, img: ImageData) ?TextureId,
     destroyTexture: *const fn (ptr: *anyopaque, id: TextureId) void,
     textureSize: *const fn (ptr: *anyopaque, id: TextureId) Vec2,
@@ -95,6 +98,15 @@ pub fn render(self: Self, cmds: []const DrawCmd) void {
     self.vtable.render(self.ptr, cmds);
 }
 
+/// Returned slice is allocated with `alloc`, the caller owns it
+pub fn getClipboard(self: Self, alloc: std.mem.Allocator) ?[]u8 {
+    return self.vtable.getClipboard(self.ptr, alloc);
+}
+
+pub fn setClipboard(self: Self, text: []const u8) void {
+    self.vtable.setClipboard(self.ptr, text);
+}
+
 pub fn createTexture(self: Self, img: ImageData) ?TextureId {
     return self.vtable.createTexture(self.ptr, img);
 }
@@ -121,6 +133,8 @@ pub fn to_backend(obj: anytype) Self {
             .now = nowWrap,
             .measureText = measureTextWrap,
             .render = renderWrap,
+            .getClipboard = getClipboardWrap,
+            .setClipboard = setClipboardWrap,
             .createTexture = createTextureWrap,
             .destroyTexture = destroyTextureWrap,
             .textureSize = textureSizeWrap,
@@ -154,6 +168,16 @@ pub fn to_backend(obj: anytype) Self {
         fn renderWrap(ptr: *anyopaque, cmds: []const DrawCmd) void {
             const self: Ptr = @ptrCast(@alignCast(ptr));
             self.render(cmds);
+        }
+
+        fn getClipboardWrap(ptr: *anyopaque, alloc: std.mem.Allocator) ?[]u8 {
+            const self: Ptr = @ptrCast(@alignCast(ptr));
+            return self.getClipboard(alloc);
+        }
+
+        fn setClipboardWrap(ptr: *anyopaque, text: []const u8) void {
+            const self: Ptr = @ptrCast(@alignCast(ptr));
+            self.setClipboard(text);
         }
 
         fn createTextureWrap(ptr: *anyopaque, img: ImageData) ?TextureId {

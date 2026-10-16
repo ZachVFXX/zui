@@ -11,8 +11,8 @@ pub fn build(b: *std.Build) void {
 
         // .strip = false,
         // .unwind_tables = .async,
-        .stack_check = true,
-        .sanitize_c = .full,
+        // .stack_check = true,
+        // .sanitize_c = .full,
         // .sanitize_thread = true,
     });
 
@@ -27,7 +27,7 @@ pub fn build(b: *std.Build) void {
         .ext_net = false,
         .ext_shadercross = false,
         .ext_shadercross_dxc = false,
-        .ext_ttf = false,
+        .ext_ttf = true,
         // .log_message_stack_size = 1024,
         // .main = false,
         // .renderer_debug_text_stack_size = 1024,
