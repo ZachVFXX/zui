@@ -8,27 +8,30 @@ fn isProp(comptime T: type) bool {
     return @typeInfo(T) == .@"struct" and @hasDecl(T, "is_prop");
 }
 
+/// Number of `Animate(T)` fields in `S`.
 fn countProps(comptime S: type) usize {
-    comptime var i: usize = 0;
-    inline for (std.meta.fields(S)) |field| {
-        if (comptime isProp(field.type)) i += 1;
+    comptime var n: usize = 0;
+    inline for (@typeInfo(S).@"struct".field_types) |FT| {
+        if (comptime isProp(FT)) n += 1;
     }
-    return i;
+    return n;
 }
 
+/// Total number of f32 lanes needed to animate every prop of `S`.
 fn countLanes(comptime S: type) usize {
-    comptime var i: usize = 0;
-    inline for (std.meta.fields(S)) |field| {
-        if (comptime isProp(field.type)) i += interp.lanes(field.type.Value);
+    comptime var n: usize = 0;
+    inline for (@typeInfo(S).@"struct".field_types) |FT| {
+        if (comptime isProp(FT)) n += interp.lanes(FT.Value);
     }
-    return i;
+    return n;
 }
 
 /// Keeps one tween per animatable lane of `S` keyed by node id
 /// `S` is any struct whose animatable fields are `Animate(T)`
 pub fn Animator(comptime S: type) type {
-    const prop_total = countProps(S);
-    const lane_total = countLanes(S);
+    const prop_total = comptime countProps(S);
+    const lane_total = comptime countLanes(S);
+    const info = @typeInfo(S).@"struct";
 
     return struct {
         const Self = @This();
@@ -76,11 +79,11 @@ pub fn Animator(comptime S: type) type {
             comptime var lane_offset: usize = 0; // lane offset
             comptime var prop_index: usize = 0; // prop index
 
-            inline for (std.meta.fields(S)) |field| {
-                if (comptime isProp(field.type)) {
-                    const T = field.type.Value;
+            inline for (info.field_names, info.field_types) |field_name, FT| {
+                if (comptime isProp(FT)) {
+                    const T = FT.Value;
                     const n_lanes = comptime interp.lanes(T);
-                    const ptr = @field(s, field.name);
+                    const ptr = @field(s, field_name);
                     const kind = interp.kindOf(T, ptr.value);
                     const motion = if (snap) Motion.none else ptr.motion;
 
@@ -104,7 +107,7 @@ pub fn Animator(comptime S: type) type {
                         if (tw.running()) self.any_running = true;
                         cur[k] = tw.value;
                     }
-                    @field(out, field.name).value = interp.unpack(T, &cur, ptr.value);
+                    @field(out, field_name).value = interp.unpack(T, &cur, ptr.value);
 
                     lane_offset += n_lanes;
                     prop_index += 1;

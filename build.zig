@@ -8,7 +8,6 @@ pub fn build(b: *std.Build) void {
         .root_source_file = b.path("src/root.zig"),
         .target = target,
         .optimize = optimize,
-
         // .strip = false,
         // .unwind_tables = .async,
         // .stack_check = true,
@@ -63,21 +62,6 @@ pub fn build(b: *std.Build) void {
     });
 
     lib.addImport("sdl3", sdl3.module("sdl3"));
-
-    // Raylib
-    // const raylib_dep = b.dependency("raylib", .{ .target = target, .optimize = optimize });
-    // const raylib = raylib_dep.artifact("raylib");
-    // raylib.root_module.addCMacro("SUPPORT_FILEFORMAT_JPG", "1");
-
-    // zui.addImport("raylib", raylib_dep.module("raylib"));
-    // zui.linkLibrary(raylib);
-
-    const gobject = b.dependency("gobject", .{ .target = target, .optimize = optimize });
-    lib.addImport("pango", gobject.module("pango1"));
-    lib.addImport("cairo", gobject.module("cairo1"));
-    lib.addImport("pangocairo", gobject.module("pangocairo1"));
-    lib.addImport("gobject", gobject.module("gobject2"));
-    lib.addImport("glib", gobject.module("glib2"));
 
     const test_module = b.createModule(.{
         .root_source_file = b.path("test/main.zig"),

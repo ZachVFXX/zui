@@ -1,5 +1,4 @@
 const std = @import("std");
-const anim = @import("animation.zig");
 
 /// A type may define:
 ///   pub const lane_count: usize
@@ -12,8 +11,8 @@ pub fn lanes(comptime T: type) usize {
     return switch (@typeInfo(T)) {
         .float, .int => 1,
         .@"struct" => |s| blk: {
-            var n: usize = 0;
-            for (s.fields) |f| n += lanes(f.type);
+            comptime var n: usize = 0;
+            inline for (s.field_types) |FT| n += lanes(FT);
             break :blk n;
         },
         else => 0,
@@ -35,9 +34,9 @@ pub fn pack(comptime T: type, v: T, out: []f32) void {
         .int => out[0] = @floatFromInt(v),
         .@"struct" => |s| {
             comptime var o: usize = 0;
-            inline for (s.fields) |f| {
-                pack(f.type, @field(v, f.name), out[o..]);
-                o += comptime lanes(f.type);
+            inline for (s.field_names, s.field_types) |field_name, FT| {
+                pack(FT, @field(v, field_name), out[o..]);
+                o += comptime lanes(FT);
             }
         },
         else => {},
@@ -58,9 +57,9 @@ pub fn unpack(comptime T: type, in: []const f32, target: T) T {
         .@"struct" => |s| {
             var r = target;
             comptime var o: usize = 0;
-            inline for (s.fields) |f| {
-                @field(r, f.name) = unpack(f.type, in[o..], @field(target, f.name));
-                o += comptime lanes(f.type);
+            inline for (s.field_names, s.field_types) |field_name, FT| {
+                @field(r, field_name) = unpack(FT, in[o..], @field(target, field_name));
+                o += comptime lanes(FT);
             }
             return r;
         },

@@ -1,7 +1,7 @@
 const std = @import("std");
 const sdl3 = @import("sdl3");
 const Backend = @import("../backend.zig");
-const FontRenderer = @import("sdl_font_renderer.zig").FontRenderer;
+const FontRenderer = @import("sdlttf_font_renderer.zig").FontRenderer;
 
 const Self = @This();
 
@@ -34,7 +34,14 @@ pub fn init(alloc: std.mem.Allocator, options: Options) !Self {
         log.err("Failed to initialise sdl3 subsystem: {?s}.", .{sdl3.errors.get()});
         std.process.exit(0);
     };
+
+    sdl3.ttf.init() catch {
+        log.err("Failed to initialise sdl3_ttf: {?s}.", .{sdl3.errors.get()});
+        std.process.exit(0);
+    };
+
     log.info("sdl3 subsystem initialized successfully.", .{});
+    errdefer sdl3.ttf.quit();
     errdefer sdl3.quit(.everything);
     errdefer sdl3.shutdown();
 
@@ -95,8 +102,9 @@ pub fn deinit(self: *Self) void {
 
     self.renderer.deinit();
     self.window.deinit();
-
+    sdl3.ttf.quit();
     sdl3.quit(.everything);
+
     sdl3.shutdown();
     log.info("sdl3 shutdown successfully.", .{});
 }
@@ -164,7 +172,7 @@ pub fn pollEvents(self: *Self, alloc: std.mem.Allocator, events: *std.ArrayList(
 
             .key_down, .key_up => |k| {
                 const keycode = k.key orelse continue;
-                const code = mapKey(@intFromEnum(keycode)) orelse continue;
+                const code = mapKey(@backingInt(keycode)) orelse continue;
                 events.append(alloc, .{ .key = .{ .code = code, .down = k.down, .is_repeat = k.repeat } }) catch @panic("OOM");
             },
 
@@ -223,7 +231,7 @@ pub fn getClipboard(_: *Self, alloc: std.mem.Allocator) ?[]u8 {
 }
 
 pub fn setClipboard(self: *Self, text: []const u8) void {
-    const z = self.alloc.dupeZ(u8, text) catch return;
+    const z = self.alloc.dupeSentinel(u8, text, 0) catch return;
     defer self.alloc.free(z);
     sdl3.clipboard.setText(z) catch {
         log.warn("Failed to set clipboard: {?s}.", .{sdl3.errors.get()});

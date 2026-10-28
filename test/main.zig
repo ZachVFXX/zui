@@ -14,7 +14,7 @@ pub fn main(init: std.process.Init) !void {
     defer rl.deinit();
     var app = App.init(init.gpa, rl.to_backend(), .{});
     defer app.deinit();
-    try rl.font_renderer.addFontFile("/home/zach/dev/zui/test/assets/NotoSans-Regular.ttf", "Noto Sans", 0);
+    try rl.font_renderer.addFontFile("/home/zach/dev/zui/test/assets/NotoSans-Regular.ttf", 0);
 
     var img_bytes: [100 * 100 * 4]u8 = undefined;
     @memset(&img_bytes, 0xFF);
@@ -32,7 +32,7 @@ pub fn main(init: std.process.Init) !void {
     const scrollRoot: zui.Id = .id("root");
     var search = zui.TextInputState.init(init.gpa);
     defer search.deinit();
-    search.setText(@embedFile("assets/test.txt"));
+
     while (!app.quit) {
         app.begin();
         defer app.end();

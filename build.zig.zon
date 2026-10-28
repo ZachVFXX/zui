@@ -4,18 +4,9 @@
     .fingerprint = 0xc00160db5b97a1e6,
     .minimum_zig_version = "0.16.0",
     .dependencies = .{
-        .raylib = .{ // Draw things
-            .url = "git+https://github.com/raysan5/raylib.git#d768dae402c8fad503aebd24dc17c38dbfa0b1e3",
-            .hash = "raylib-6.0.0-whq8uJVfLwW4plV2pYMGo8Y8fzd7XFl5Qw2VF05quO8J",
-            .lazy = true,
-        },
-        .gobject = .{
-            .url = "https://github.com/ianprime0509/zig-gobject/releases/download/v0.3.2/bindings-gnome50.tar.zst",
-            .hash = "gobject-0.3.2-Skun7LD1fwF1wmLVmZnH0Qx_Bhkmfau25skjhPLoljHj",
-        },
         .sdl3 = .{
-            .url = "git+https://codeberg.org/7Games/zig-sdl3?ref=v0.2.2#83c694024f23cbacfa36fcd8fca1c57d4957203e",
-            .hash = "sdl3-0.2.2-NmT1Q-2jKQBa4uSXUwuVwdmXpXe-eYwim7Wkyx531v6O",
+            .url = "git+https://codeberg.org/7Games/zig-sdl3?ref=v0.2.3#666331118c8f7d8a03ea633d79a343c34dc32b84",
+            .hash = "sdl3-0.2.3-NmT1Q1QDKgACd5t_PNSG08lcOCX25qaRYZjUmXPTVBY_",
         },
     },
     .paths = .{
