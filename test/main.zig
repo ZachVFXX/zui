@@ -51,10 +51,6 @@ pub fn main(init: std.process.Init) !void {
 
         defer app.endScroll(scrollRoot);
 
-        var buf: [32]u8 = undefined;
-
-        app.text(.id("fps"), try std.fmt.bufPrint(&buf, "{d:.0} fps", .{app.getFps()}), .{});
-
         app.image(.id("text"), text_id, .{ .width = .init(.fit), .height = .init(.fit) });
 
         const r = app.textInput(.id("search"), &search, .{ .placeholder = "Search..." });
@@ -120,5 +116,9 @@ pub fn main(init: std.process.Init) !void {
             }
         }
         app.endScroll(scrollBtn);
+
+        app.open(.idId("fps", 1), .{ .floating = true, .bg = .init(.{ .r = 80, .g = 80, .b = 80 }) });
+        app.text(.id("fps"), app.fmt("{d:.0} fps", .{app.getFps()}), .{});
+        app.close();
     }
 }

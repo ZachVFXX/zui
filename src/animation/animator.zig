@@ -8,7 +8,7 @@ fn isProp(comptime T: type) bool {
     return @typeInfo(T) == .@"struct" and @hasDecl(T, "is_prop");
 }
 
-/// Number of `Animate(T)` fields in `S`.
+/// Number of `Animate(T)` fields in `S`
 fn countProps(comptime S: type) usize {
     comptime var n: usize = 0;
     inline for (@typeInfo(S).@"struct".field_types) |FT| {
@@ -17,7 +17,7 @@ fn countProps(comptime S: type) usize {
     return n;
 }
 
-/// Total number of f32 lanes needed to animate every prop of `S`.
+/// Total number of f32 lanes needed to animate every prop of `S`
 fn countLanes(comptime S: type) usize {
     comptime var n: usize = 0;
     inline for (@typeInfo(S).@"struct".field_types) |FT| {
@@ -95,7 +95,7 @@ pub fn Animator(comptime S: type) type {
                         interp.pack(T, ptr.enter orelse ptr.value, &start);
                         for (0..n_lanes) |k| a.twin[lane_offset + k] = .init(start[k]);
                     } else if (a.kind[prop_index] != kind) {
-                        for (0..n_lanes) |k| a.twin[lane_offset + k] = .init(target[k]); // kind changed: snap
+                        for (0..n_lanes) |k| a.twin[lane_offset + k] = .init(target[k]); // kind changed = snap
                     }
                     a.kind[prop_index] = kind;
 

@@ -83,6 +83,8 @@ pub const App = struct {
     last_time: f64 = 0,
     animator: Animator(Style) = .{},
 
+    view_stack: std.ArrayList(Backend.BoundingBox) = .empty,
+
     /// True if anything has not settled yet, valid after `end()`
     animating: bool = false,
 
@@ -121,6 +123,7 @@ pub const App = struct {
         self.stack.deinit(self.alloc);
         self.cmds.deinit(self.alloc);
         self.events.deinit(self.alloc);
+        self.view_stack.deinit(self.alloc);
         self.animator.deinit(self.alloc);
         self.arena.deinit();
     }
@@ -131,6 +134,7 @@ pub const App = struct {
         self.stack.clearRetainingCapacity();
         self.cmds.clearRetainingCapacity();
         self.events.clearRetainingCapacity();
+        self.view_stack.clearRetainingCapacity();
         self.pressed = false;
         self.released = false;
         self.resized = false;
@@ -187,6 +191,31 @@ pub const App = struct {
 
     pub fn getFps(self: *App) f32 {
         return self.backend.getFps();
+    }
+
+    fn overlaps(a: Backend.BoundingBox, b: Backend.BoundingBox) bool {
+        return a.x < b.x + b.w and a.x + a.w > b.x and
+            a.y < b.y + b.h and a.y + a.h > b.y;
+    }
+
+    fn intersect(a: Backend.BoundingBox, b: Backend.BoundingBox) Backend.BoundingBox {
+        const x0 = @max(a.x, b.x);
+        const y0 = @max(a.y, b.y);
+        const x1 = @min(a.x + a.w, b.x + b.w);
+        const y1 = @min(a.y + a.h, b.y + b.h);
+        return .{ .x = x0, .y = y0, .w = @max(0, x1 - x0), .h = @max(0, y1 - y0) };
+    }
+
+    fn currentView(self: *App) Backend.BoundingBox {
+        if (self.view_stack.items.len > 0) return self.view_stack.getLast();
+        return .{ .x = 0, .y = 0, .w = self.window_size.x, .h = self.window_size.y };
+    }
+
+    /// True if last frame this node was entirely outside the visible area
+    /// Unknown (first frame) counts as visible
+    fn wasCulled(self: *App, id: u32) bool {
+        const r = self.prev_rects.get(id) orelse return false;
+        return !overlaps(r, self.currentView());
     }
 
     fn measureScrolls(self: *App) void {
@@ -274,14 +303,24 @@ pub const App = struct {
     pub fn open(self: *App, id_val: Id, style: Style) void {
         const id = self.resolveId(id_val);
         const idx: u32 = @intCast(self.nodes.items.len);
-        const resolved = self.animator.resolve(self.alloc, id, style, self.delta_time, self.resized);
+
+        const culled = !self.resized and self.wasCulled(id);
+        // Culled: use the target values directly, no tween and no hash lookup.
+        const resolved = if (culled) style else self.animator.resolve(self.alloc, id, style, self.delta_time, self.resized);
+
         self.link(.{ .id = id, .style = resolved, .end = idx + 1 });
         self.stack.append(self.alloc, idx) catch @panic("OOM");
+
+        if (style.clip) {
+            const r = self.prev_rects.get(id) orelse self.currentView();
+            self.view_stack.append(self.alloc, intersect(r, self.currentView())) catch {};
+        }
     }
 
     pub fn close(self: *App) void {
         const idx = self.stack.pop().?;
         self.nodes.items[idx].end = @intCast(self.nodes.items.len);
+        if (self.nodes.items[idx].style.clip) _ = self.view_stack.pop();
     }
 
     pub inline fn button(self: *App, id: Id, label: []const u8, config: Button.Config) bool {

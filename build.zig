@@ -8,6 +8,8 @@ pub fn build(b: *std.Build) void {
         .root_source_file = b.path("src/root.zig"),
         .target = target,
         .optimize = optimize,
+        .strip = false,
+        .omit_frame_pointer = false,
         // .strip = false,
         // .unwind_tables = .async,
         // .stack_check = true,
@@ -18,7 +20,7 @@ pub fn build(b: *std.Build) void {
     // Sdl3
     const sdl3 = b.dependency("sdl3", .{
         .target = target,
-        .optimize = .fast,
+        .optimize = optimize,
 
         // Lib options.
         .ext_image = false,
