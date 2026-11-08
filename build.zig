@@ -18,7 +18,7 @@ pub fn build(b: *std.Build) void {
     // Sdl3
     const sdl3 = b.dependency("sdl3", .{
         .target = target,
-        .optimize = optimize,
+        .optimize = .fast,
 
         // Lib options.
         .ext_image = false,

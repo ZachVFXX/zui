@@ -1,12 +1,7 @@
 const std = @import("std");
 const sdl3 = @import("sdl3");
+const ttf = sdl3.ttf;
 const Backend = @import("../backend.zig");
-
-const pango = @import("pango");
-const pangocairo = @import("pangocairo");
-const cairo = @import("cairo");
-const gobject = @import("gobject");
-const glib = @import("glib");
 
 const TextKey = struct { text: []const u8, font_size: u32, font_id: u64 };
 
@@ -23,6 +18,8 @@ const TextKeyContext = struct {
     }
 };
 
+const FontKey = struct { font_id: u64, font_size: u32 };
+
 const CachedTexture = struct { texture: sdl3.render.Texture, w: f32, h: f32, last_used_frame: u64 };
 const CachedMeasurement = struct { dims: Backend.Vec2, last_used_frame: u64 };
 
@@ -30,24 +27,25 @@ const TextureCache = std.HashMap(TextKey, CachedTexture, TextKeyContext, std.has
 const MeasurementCache = std.HashMap(TextKey, CachedMeasurement, TextKeyContext, std.hash_map.default_max_load_percentage);
 
 pub const FontRenderer = struct {
+    pub const size_scale: f32 = 96.0 / 72.0;
+
     alloc: std.mem.Allocator,
-    pango_context: *pango.Context,
     textures: TextureCache,
     measurements: MeasurementCache,
-    id_to_font: std.AutoHashMap(u64, [*:0]const u8),
+    /// path of the font file (owned by the caller, must outlive the renderer)
+    id_to_path: std.AutoHashMap(u64, [:0]const u8),
+    fonts: std.AutoHashMap(FontKey, ttf.Font),
+    fallback_font_id: ?u64 = null,
     current_frame: u64 = 0,
     keys_to_remove: std.ArrayList(TextKey) = .empty,
 
     pub fn init(alloc: std.mem.Allocator) FontRenderer {
-        const font_map = pangocairo.FontMap.getDefault();
-        const context = font_map.createContext();
-        context.setRoundGlyphPositions(0);
         return .{
             .alloc = alloc,
-            .pango_context = context,
             .textures = .init(alloc),
             .measurements = .init(alloc),
-            .id_to_font = .init(alloc),
+            .id_to_path = .init(alloc),
+            .fonts = .init(alloc),
         };
     }
 
@@ -60,74 +58,39 @@ pub const FontRenderer = struct {
         var mit = self.measurements.iterator();
         while (mit.next()) |e| self.alloc.free(e.key_ptr.text);
 
-        self.id_to_font.deinit();
+        var fit = self.fonts.valueIterator();
+        while (fit.next()) |f| f.deinit();
+
+        self.fonts.deinit();
+        self.id_to_path.deinit();
         self.textures.deinit();
         self.measurements.deinit();
         self.keys_to_remove.deinit(self.alloc);
-        gobject.Object.unref(self.pango_context.as(gobject.Object));
     }
 
-    pub fn addFont(self: *FontRenderer, font_name: [*:0]const u8, font_id: u64) !void {
-        const r = try self.id_to_font.getOrPut(font_id);
+    /// Registers a font file (ttf/otf) under `font_id`.
+    /// The first registered font is used as fallback for unknown ids.
+    pub fn addFontFile(self: *FontRenderer, font_file: [*:0]const u8, font_id: u64) !void {
+        const r = try self.id_to_path.getOrPut(font_id);
         if (r.found_existing) {
             std.log.err("FontId {} already exists ({s})", .{ font_id, r.value_ptr.* });
-        } else {
-            r.value_ptr.* = font_name;
+            return;
         }
+        r.value_ptr.* = std.mem.span(font_file);
+        if (self.fallback_font_id == null) self.fallback_font_id = font_id;
     }
 
-    pub fn addFontFile(self: *FontRenderer, font_file: [*:0]const u8, family_name: [*:0]const u8, font_id: u64) !void {
-        var err: ?*glib.Error = null;
-        const ok = self.pango_context.getFontMap().?.addFontFile(font_file, &err);
-        if (ok == 0) {
-            if (err) |e| {
-                const msg = if (e.f_message) |m| std.mem.span(m) else "no message";
-                std.log.err("Failed to load {s}: {s}", .{ font_file, msg });
-            }
-            return error.LoadingFontFile;
-        }
-        try self.addFont(family_name, font_id);
-    }
+    fn getFont(self: *FontRenderer, font_size: u32, font_id: u64) !ttf.Font {
+        const id = if (self.id_to_path.contains(font_id)) font_id else (self.fallback_font_id orelse return error.NoFontLoaded);
+        const key = FontKey{ .font_id = id, .font_size = font_size };
+        if (self.fonts.get(key)) |f| return f;
 
-    fn createLayout(self: *FontRenderer, text: []const u8, font_size: u32, font_id: u64) !*pango.Layout {
-        const layout = pango.Layout.new(self.pango_context);
-        errdefer gobject.Object.unref(layout.as(gobject.Object));
-
-        const text_z = try self.alloc.dupeZ(u8, text);
-        defer self.alloc.free(text_z);
-        layout.setText(text_z.ptr, @intCast(text.len));
-
-        const description = pango.FontDescription.new();
-        defer description.free();
-        description.setFamily(if (self.id_to_font.get(font_id)) |f| f else "Noto Sans");
-        description.setSize(@intCast(font_size * pango.SCALE));
-        layout.setFontDescription(description);
-        return layout;
-    }
-
-    pub fn measureText(self: *FontRenderer, text: []const u8, font_size: u32, font_id: u64) Backend.Vec2 {
-        if (text.len == 0 or font_size == 0) return .{};
-
-        const key = TextKey{ .text = text, .font_size = font_size, .font_id = font_id };
-        if (self.measurements.getPtr(key)) |c| {
-            c.last_used_frame = self.current_frame;
-            return c.dims;
-        }
-
-        const layout = self.createLayout(text, font_size, font_id) catch return .{};
-        defer gobject.Object.unref(layout.as(gobject.Object));
-
-        var w: c_int = 0;
-        var h: c_int = 0;
-        layout.getPixelSize(&w, &h);
-        const dims = Backend.Vec2{ .x = @floatFromInt(w), .y = @floatFromInt(h) };
-
-        const owned = self.alloc.dupe(u8, text) catch return dims;
-        self.measurements.put(
-            .{ .text = owned, .font_size = font_size, .font_id = font_id },
-            .{ .dims = dims, .last_used_frame = self.current_frame },
-        ) catch self.alloc.free(owned);
-        return dims;
+        const path = self.id_to_path.get(id).?;
+        const px: f32 = @as(f32, @floatFromInt(font_size)) * size_scale;
+        const font = try ttf.Font.init(path, px);
+        errdefer font.deinit();
+        try self.fonts.put(key, font);
+        return font;
     }
 
     pub fn drawText(
@@ -150,6 +113,7 @@ pub const FontRenderer = struct {
         }
 
         const entry = try self.rasterize(renderer, text, font_size, font_id) orelse return;
+        errdefer entry.texture.deinit();
         const owned = try self.alloc.dupe(u8, text);
         errdefer self.alloc.free(owned);
         try self.textures.put(
@@ -159,15 +123,28 @@ pub const FontRenderer = struct {
         blit(entry, color, x, y);
     }
 
-    fn blit(c: CachedTexture, color: Backend.Rgba, x: f32, y: f32) void {
-        c.texture.setColorMod(color.r, color.g, color.b) catch {};
-        c.texture.setAlphaMod(color.a) catch {};
-        // renderer is bound to the texture, so the call goes through it
-        const render = c.texture.getRenderer() catch unreachable;
-        render.renderTexture(c.texture, null, .{ .x = x, .y = y, .w = c.w, .h = c.h }) catch {};
+    pub fn measureText(self: *FontRenderer, text: []const u8, font_size: u32, font_id: u64) Backend.Vec2 {
+        if (text.len == 0 or font_size == 0) return .{};
+
+        const key = TextKey{ .text = text, .font_size = font_size, .font_id = font_id };
+        if (self.measurements.getPtr(key)) |c| {
+            c.last_used_frame = self.current_frame;
+            return c.dims;
+        }
+
+        const font = self.getFont(font_size, font_id) catch return .{};
+        // wrap width 0 = only break on '\n', same as a plain Pango layout
+        const size = font.getStringSizeWrapped(text, 0) catch return .{};
+        const dims = Backend.Vec2{ .x = @floatFromInt(size[0]), .y = @floatFromInt(size[1]) };
+
+        const owned = self.alloc.dupe(u8, text) catch return dims;
+        self.measurements.put(
+            .{ .text = owned, .font_size = font_size, .font_id = font_id },
+            .{ .dims = dims, .last_used_frame = self.current_frame },
+        ) catch self.alloc.free(owned);
+        return dims;
     }
 
-    /// Shapes the text with Pango, draws it white with Cairo, uploads it as a texture.
     fn rasterize(
         self: *FontRenderer,
         renderer: sdl3.render.Renderer,
@@ -175,64 +152,46 @@ pub const FontRenderer = struct {
         font_size: u32,
         font_id: u64,
     ) !?CachedTexture {
-        const layout = try self.createLayout(text, font_size, font_id);
-        defer gobject.Object.unref(layout.as(gobject.Object));
+        const font = try self.getFont(font_size, font_id);
 
-        var width: c_int = 0;
-        var height: c_int = 0;
-        layout.getPixelSize(&width, &height);
-        if (width <= 0 or height <= 0) return null;
+        const surface = try font.renderTextBlendedWrapped(
+            text,
+            .{ .r = 255, .g = 255, .b = 255, .a = 255 },
+            0, // wrap width 0 = only break on '\n'
+        );
+        defer surface.deinit();
 
-        const sw = width + 1;
-        const sh = height + 1;
+        const w = surface.getWidth();
+        const h = surface.getHeight();
+        if (w == 0 or h == 0) return null;
 
-        const surface = cairo.Surface.imageCreate(.argb32, sw, sh);
-        defer surface.destroy();
-        if (surface.status() != .success) return error.CairoSurfaceFailed;
-
-        const cr = cairo.Context.create(surface);
-        defer cr.destroy();
-        cr.setOperator(.clear);
-        cr.paint();
-        cr.setOperator(.over);
-        cr.setSourceRgba(1.0, 1.0, 1.0, 1.0);
-        pangocairo.showLayout(cr, layout);
-        surface.flush();
-
-        const data = surface.imageGetData() orelse return error.CairoDataFailed;
-        const stride: usize = @intCast(surface.imageGetStride());
-        const w: usize = @intCast(sw);
-        const h: usize = @intCast(sh);
-
-        // Cairo ARGB32 is premultiplied BGRA on little endian. The text is white,
-        // so only alpha matters: write straight white pixels with that alpha.
-        const pixels = try self.alloc.alloc(u8, w * h * 4);
-        defer self.alloc.free(pixels);
-        for (0..h) |yy| {
-            const row = data + yy * stride;
-            for (0..w) |xx| {
-                const a = row[xx * 4 + 3];
-                const dst = pixels[(yy * w + xx) * 4 ..][0..4];
-                dst[0] = 255;
-                dst[1] = 255;
-                dst[2] = 255;
-                dst[3] = a;
-            }
+        const max_dim = 16384;
+        if (w > max_dim or h > max_dim) {
+            std.log.warn("text too large to rasterize: {}x{} (len={}, font_size={}, font_id={})", .{
+                w, h, text.len, font_size, font_id,
+            });
+            return null;
         }
 
-        const sdl_surface = try sdl3.surface.Surface.initFrom(@intCast(w), @intCast(h), .array_rgba_32, pixels);
-        defer sdl_surface.deinit();
-
-        const texture = try renderer.createTextureFromSurface(sdl_surface);
+        const texture = try renderer.createTextureFromSurface(surface);
+        errdefer texture.deinit();
         try texture.setScaleMode(.linear);
         try texture.setBlendMode(.blend);
 
         return .{
             .texture = texture,
-            .w = @floatFromInt(sw),
-            .h = @floatFromInt(sh),
+            .w = @floatFromInt(w),
+            .h = @floatFromInt(h),
             .last_used_frame = self.current_frame,
         };
+    }
+
+    fn blit(c: CachedTexture, color: Backend.Rgba, x: f32, y: f32) void {
+        c.texture.setColorMod(color.r, color.g, color.b) catch {};
+        c.texture.setAlphaMod(color.a) catch {};
+        // renderer is bound to the texture, so the call goes through it
+        const render = c.texture.getRenderer() catch unreachable;
+        render.renderTexture(c.texture, null, .{ .x = x, .y = y, .w = c.w, .h = c.h }) catch {};
     }
 
     pub fn garbageCollect(self: *FontRenderer) void {

@@ -1,7 +1,7 @@
 const std = @import("std");
 const sdl3 = @import("sdl3");
 const Backend = @import("../backend.zig");
-const FontRenderer = @import("sdlttf_font_renderer.zig").FontRenderer;
+const FontRenderer = @import("sdl_font_renderer.zig").FontRenderer;
 
 const Self = @This();
 
@@ -13,6 +13,7 @@ next_id: Backend.TextureId = 1,
 font_renderer: FontRenderer,
 clips: [256]sdl3.rect.IRect = undefined,
 clip_depth: usize = 0,
+fps_counter: FpsCounter,
 
 const log = std.log.scoped(.sdl3);
 
@@ -24,6 +25,23 @@ pub const Options = struct {
     app_version: ?[:0]const u8 = null,
     app_identifier: ?[:0]const u8 = null,
     resizable: bool = true,
+};
+
+const FpsCounter = struct {
+    last_ms: u64 = 0,
+    frames: u32 = 0,
+    fps: f32 = 0,
+
+    pub fn tick(self: *FpsCounter) void {
+        const t = sdl3.timer.getMillisecondsSinceInit();
+        self.frames += 1;
+        const elapsed = t - self.last_ms;
+        if (elapsed >= 500) {
+            self.fps = @as(f32, @floatFromInt(self.frames)) * 1000.0 / @as(f32, @floatFromInt(elapsed));
+            self.frames = 0;
+            self.last_ms = t;
+        }
+    }
 };
 
 pub fn init(alloc: std.mem.Allocator, options: Options) !Self {
@@ -57,17 +75,18 @@ pub fn init(alloc: std.mem.Allocator, options: Options) !Self {
         log.debug("Driver `{?s}` available.", .{sdl3.render.getDriverName(i)});
     }
 
-    const renderer = sdl3.render.Renderer.init(window, "vulkan") catch {
+    const renderer = sdl3.render.Renderer.init(window, null) catch {
         log.err("Failed to initialise `{?s}` renderer.", .{sdl3.errors.get()});
         std.process.exit(0);
     };
     errdefer renderer.deinit();
     log.info("Initialised `{s}` renderer successfully.", .{renderer.getName() catch unreachable});
 
-    renderer.setVSync(.{ .on_each_num_refresh = 1 }) catch {
-        log.warn("Failed to set VSYNC to this renderer ({s}): {?s}.", .{ try renderer.getName(), sdl3.errors.get() });
-    };
+    // renderer.setVSync(.{ .on_each_num_refresh = 1 }) catch {
+    //     log.warn("Failed to set VSYNC to this renderer ({s}): {?s}.", .{ try renderer.getName(), sdl3.errors.get() });
+    // };
 
+    renderer.setVSync(null) catch {};
     renderer.setDrawBlendMode(.blend) catch {
         log.warn("Blend mode is not supported for this renderer ({s}): {?s}.", .{ try renderer.getName(), sdl3.errors.get() });
     };
@@ -76,14 +95,13 @@ pub fn init(alloc: std.mem.Allocator, options: Options) !Self {
         log.warn("Failed to start text input for this window {}: {?s}.", .{ window.getId() catch unreachable, sdl3.errors.get() });
     };
 
-    // _ = try window.createPopup(100, 100, 200, 200, .{ .popup_menu = true });
-
     return .{
         .alloc = alloc,
         .window = window,
         .renderer = renderer,
         .textures = .init(alloc),
         .font_renderer = .init(alloc),
+        .fps_counter = .{},
     };
 }
 
@@ -347,6 +365,11 @@ pub fn render(self: *Self, cmds: []const Backend.DrawCmd) void {
 
     self.renderer.present() catch {};
     self.font_renderer.garbageCollect();
+}
+
+pub fn getFps(self: *Self) f32 {
+    self.fps_counter.tick();
+    return self.fps_counter.fps;
 }
 
 pub fn createTexture(self: *Self, img: Backend.ImageData) ?Backend.TextureId {

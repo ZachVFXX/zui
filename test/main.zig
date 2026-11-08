@@ -51,6 +51,10 @@ pub fn main(init: std.process.Init) !void {
 
         defer app.endScroll(scrollRoot);
 
+        var buf: [32]u8 = undefined;
+
+        app.text(.id("fps"), try std.fmt.bufPrint(&buf, "{d:.0} fps", .{app.getFps()}), .{});
+
         app.image(.id("text"), text_id, .{ .width = .init(.fit), .height = .init(.fit) });
 
         const r = app.textInput(.id("search"), &search, .{ .placeholder = "Search..." });
@@ -110,7 +114,7 @@ pub fn main(init: std.process.Init) !void {
                 .bg = .animate(app.palette.surface_raised, .fast),
             },
         });
-        for (0..10) |i| {
+        for (0..20_000) |i| {
             if (app.button(.idId("btn", @intCast(i)), app.fmt("Button {}", .{i}), .{})) {
                 std.log.info("Button {}", .{i});
             }

@@ -185,6 +185,10 @@ pub const App = struct {
         return id_val.hash;
     }
 
+    pub fn getFps(self: *App) f32 {
+        return self.backend.getFps();
+    }
+
     fn measureScrolls(self: *App) void {
         const n = self.nodes.items;
         for (n) |nd| {
@@ -213,7 +217,7 @@ pub const App = struct {
 
             self.hitTest();
             self.measureScrolls();
-            emit.run(self.nodes.items, self.backend, self.alloc, &self.cmds);
+            emit.run(self.nodes.items, self.alloc, &self.cmds, self.window_size);
         }
         self.animating = self.animator.any_running;
         if (self.released) self.active = 0;

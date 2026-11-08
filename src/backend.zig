@@ -65,6 +65,8 @@ pub const VTable = struct {
     measureText: *const fn (ptr: *anyopaque, text: []const u8, font_id: FontId, font_size: u32, max_w: ?f32) Vec2,
     render: *const fn (ptr: *anyopaque, cmds: []const DrawCmd) void,
 
+    getFps: *const fn (ptr: *anyopaque) f32,
+
     getClipboard: *const fn (ptr: *anyopaque, alloc: std.mem.Allocator) ?[]u8,
     setClipboard: *const fn (ptr: *anyopaque, text: []const u8) void,
 
@@ -96,6 +98,10 @@ pub fn measureText(self: Self, text: []const u8, font_id: FontId, font_size: u32
 
 pub fn render(self: Self, cmds: []const DrawCmd) void {
     self.vtable.render(self.ptr, cmds);
+}
+
+pub fn getFps(self: Self) f32 {
+    return self.vtable.getFps(self.ptr);
 }
 
 /// Returned slice is allocated with `alloc`, the caller owns it
@@ -133,6 +139,7 @@ pub fn to_backend(obj: anytype) Self {
             .now = nowWrap,
             .measureText = measureTextWrap,
             .render = renderWrap,
+            .getFps = getFpsWrap,
             .getClipboard = getClipboardWrap,
             .setClipboard = setClipboardWrap,
             .createTexture = createTextureWrap,
@@ -168,6 +175,11 @@ pub fn to_backend(obj: anytype) Self {
         fn renderWrap(ptr: *anyopaque, cmds: []const DrawCmd) void {
             const self: Ptr = @ptrCast(@alignCast(ptr));
             self.render(cmds);
+        }
+
+        fn getFpsWrap(ptr: *anyopaque) f32 {
+            const self: Ptr = @ptrCast(@alignCast(ptr));
+            return self.getFps();
         }
 
         fn getClipboardWrap(ptr: *anyopaque, alloc: std.mem.Allocator) ?[]u8 {
