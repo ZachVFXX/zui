@@ -49,6 +49,8 @@ pub const BoundingBox = struct { x: f32 = 0, y: f32 = 0, w: f32 = 0, h: f32 = 0 
 pub const Rgba = struct { r: u8 = 255, g: u8 = 255, b: u8 = 255, a: u8 = 255 };
 
 pub const FontId = u64;
+pub const FontSize = u32;
+
 pub const TextureId = u64;
 pub const Events = std.ArrayList(InputEvent);
 
@@ -66,6 +68,8 @@ pub const VTable = struct {
     render: *const fn (ptr: *anyopaque, cmds: []const DrawCmd) void,
 
     getFps: *const fn (ptr: *anyopaque) f32,
+
+    addFontFile: *const fn (ptr: *anyopaque, font_file: [:0]const u8, font_id: FontId) void,
 
     getClipboard: *const fn (ptr: *anyopaque, alloc: std.mem.Allocator) ?[]u8,
     setClipboard: *const fn (ptr: *anyopaque, text: []const u8) void,
@@ -104,6 +108,10 @@ pub fn getFps(self: Self) f32 {
     return self.vtable.getFps(self.ptr);
 }
 
+pub fn addFontFile(self: Self, font_file: [:0]const u8, font_id: FontId) void {
+    self.vtable.addFontFile(self.ptr, font_file, font_id);
+}
+
 /// Returned slice is allocated with `alloc`, the caller owns it
 pub fn getClipboard(self: Self, alloc: std.mem.Allocator) ?[]u8 {
     return self.vtable.getClipboard(self.ptr, alloc);
@@ -140,6 +148,7 @@ pub fn to_backend(obj: anytype) Self {
             .measureText = measureTextWrap,
             .render = renderWrap,
             .getFps = getFpsWrap,
+            .addFontFile = addFontFileWrap,
             .getClipboard = getClipboardWrap,
             .setClipboard = setClipboardWrap,
             .createTexture = createTextureWrap,
@@ -180,6 +189,11 @@ pub fn to_backend(obj: anytype) Self {
         fn getFpsWrap(ptr: *anyopaque) f32 {
             const self: Ptr = @ptrCast(@alignCast(ptr));
             return self.getFps();
+        }
+
+        fn addFontFileWrap(ptr: *anyopaque, font_file: [:0]const u8, font_id: FontId) void {
+            const self: Ptr = @ptrCast(@alignCast(ptr));
+            self.addFontFile(font_file, font_id);
         }
 
         fn getClipboardWrap(ptr: *anyopaque, alloc: std.mem.Allocator) ?[]u8 {

@@ -235,6 +235,10 @@ pub const App = struct {
         }
     }
 
+    pub fn addFontFile(self: *App, font_file: [:0]const u8, font_id: Backend.FontId) void {
+        self.backend.addFontFile(font_file, font_id);
+    }
+
     pub fn end(self: *App) void {
         if (self.nodes.items.len > 0) {
             layout.run(self.nodes.items, self.window_size);
@@ -335,8 +339,8 @@ pub const App = struct {
         Scroll.endScrollImpl(self, id);
     }
 
-    pub inline fn slider(self: *App, id: Id, config: Slider.Config) bool {
-        return Slider.sliderImpl(self, id, config);
+    pub inline fn slider(self: *App, id: Id, comptime T: type, config: Slider.Config(T)) Slider.Result {
+        return Slider.sliderImpl(self, id, T, config);
     }
 
     pub inline fn textInput(self: *App, id: Id, state: *TextInput.TextInputState, config: TextInput.Config) TextInput.Result {

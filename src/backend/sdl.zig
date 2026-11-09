@@ -82,11 +82,11 @@ pub fn init(alloc: std.mem.Allocator, options: Options) !Self {
     errdefer renderer.deinit();
     log.info("Initialised `{s}` renderer successfully.", .{renderer.getName() catch unreachable});
 
-    // renderer.setVSync(.{ .on_each_num_refresh = 1 }) catch {
-    //     log.warn("Failed to set VSYNC to this renderer ({s}): {?s}.", .{ try renderer.getName(), sdl3.errors.get() });
-    // };
+    renderer.setVSync(.{ .on_each_num_refresh = 1 }) catch {
+        log.warn("Failed to set VSYNC to this renderer ({s}): {?s}.", .{ try renderer.getName(), sdl3.errors.get() });
+    };
 
-    renderer.setVSync(null) catch {};
+    // renderer.setVSync(null) catch {};
     renderer.setDrawBlendMode(.blend) catch {
         log.warn("Blend mode is not supported for this renderer ({s}): {?s}.", .{ try renderer.getName(), sdl3.errors.get() });
     };
@@ -365,6 +365,10 @@ pub fn render(self: *Self, cmds: []const Backend.DrawCmd) void {
 
     self.renderer.present() catch {};
     self.font_renderer.garbageCollect();
+}
+
+pub fn addFontFile(self: *Self, font_file: [:0]const u8, font_id: u64) void {
+    self.font_renderer.addFontFile(font_file, font_id);
 }
 
 pub fn getFps(self: *Self) f32 {

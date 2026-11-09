@@ -70,8 +70,8 @@ pub const FontRenderer = struct {
 
     /// Registers a font file (ttf/otf) under `font_id`.
     /// The first registered font is used as fallback for unknown ids.
-    pub fn addFontFile(self: *FontRenderer, font_file: [*:0]const u8, font_id: u64) !void {
-        const r = try self.id_to_path.getOrPut(font_id);
+    pub fn addFontFile(self: *FontRenderer, font_file: [*:0]const u8, font_id: Backend.FontId) void {
+        const r = self.id_to_path.getOrPut(font_id) catch @panic("OOM");
         if (r.found_existing) {
             std.log.err("FontId {} already exists ({s})", .{ font_id, r.value_ptr.* });
             return;

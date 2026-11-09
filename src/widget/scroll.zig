@@ -12,9 +12,9 @@ pub const Config = struct {
         .clip = true,
         .padding = .init(12),
         .width = .init(.grow),
+        .height = .init(.grow),
         .interactive = true,
         .scroll_y = true,
-        .height = .init(.{ .fixed = 160 }),
     },
     wheel_speed: f32 = 28.0,
 };

@@ -14,7 +14,7 @@ pub fn main(init: std.process.Init) !void {
     defer rl.deinit();
     var app = App.init(init.gpa, rl.to_backend(), .{});
     defer app.deinit();
-    try rl.font_renderer.addFontFile("/home/zach/dev/zui/test/assets/NotoSans-Regular.ttf", 0);
+    app.addFontFile("/home/zach/dev/zui/test/assets/NotoSans-Regular.ttf", 0);
 
     var img_bytes: [100 * 100 * 4]u8 = undefined;
     @memset(&img_bytes, 0xFF);
@@ -87,14 +87,14 @@ pub fn main(init: std.process.Init) !void {
         app.text(.id("l"), @embedFile("assets/test.txt"), .{});
         app.endScroll(scrollUTF);
 
-        if (app.slider(.id("volume"), .{
+        if (app.slider(.id("volume"), f32, .{
             .value = &volume,
             .max = 100.0,
-        })) {
+        }).changed) {
             std.log.debug("V = {}", .{volume});
         }
 
-        if (app.slider(.id("z"), .{ .value = &value2, .max = 100 })) {
+        if (app.slider(.id("z"), f32, .{ .value = &value2, .max = 100 }).changed) {
             std.log.debug("V = {}", .{value2});
         }
 
