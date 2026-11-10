@@ -107,6 +107,20 @@ fn position(nodes: []Node, i: u32) void {
         k.alpha = node.alpha * k.style.alpha.value;
     }
 
+    if (style.center) {
+        var total: f32 = 0;
+        var count: f32 = 0;
+        var cid = node.first;
+        while (cid != none) : (cid = nodes[cid].next) {
+            if (nodes[cid].style.floating) continue;
+            total += get(nodes[cid].size, dir);
+            count += 1;
+        }
+        if (count > 1) total += style.gap.value * (count - 1);
+        const free_main = get(node.size, dir) - 2 * style.padding.value - total;
+        cursor += @max(0, free_main) / 2;
+    }
+
     var child_id = node.first;
     while (child_id != none) : (child_id = nodes[child_id].next) {
         if (nodes[child_id].style.floating) continue;

@@ -34,8 +34,8 @@ pub fn main(init: std.process.Init) !void {
     defer search.deinit();
 
     while (!app.quit) {
-        app.begin();
-        defer app.end();
+        app.beginLayout();
+        defer app.endLayout();
 
         app.beginScroll(scrollRoot, .{
             .base = .{

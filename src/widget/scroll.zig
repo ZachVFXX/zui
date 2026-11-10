@@ -10,6 +10,7 @@ const std = @import("std");
 pub const Config = struct {
     base: Style = .{
         .clip = true,
+        .gap = .init(8),
         .padding = .init(12),
         .width = .init(.grow),
         .height = .init(.grow),

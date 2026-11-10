@@ -128,7 +128,7 @@ pub const App = struct {
         self.arena.deinit();
     }
 
-    pub fn begin(self: *App) void {
+    pub fn beginLayout(self: *App) void {
         _ = self.arena.reset(.retain_capacity);
         self.nodes.clearRetainingCapacity();
         self.stack.clearRetainingCapacity();
@@ -185,6 +185,24 @@ pub const App = struct {
         if (self.pressed) self.focus = self.hot;
     }
 
+    pub fn endLayout(self: *App) void {
+        if (self.nodes.items.len > 0) {
+            layout.run(self.nodes.items, self.window_size);
+
+            self.prev_rects.clearRetainingCapacity();
+            for (self.nodes.items) |n| {
+                self.prev_rects.put(n.id, n.rect) catch {};
+            }
+
+            self.hitTest();
+            self.measureScrolls();
+            emit.run(self.nodes.items, self.alloc, &self.cmds, self.window_size);
+        }
+        self.animating = self.animator.any_running;
+        if (self.released) self.active = 0;
+        self.backend.render(self.cmds.items);
+    }
+
     pub fn resolveId(_: *App, id_val: Id) u32 {
         return id_val.hash;
     }
@@ -237,24 +255,6 @@ pub const App = struct {
 
     pub fn addFontFile(self: *App, font_file: [:0]const u8, font_id: Backend.FontId) void {
         self.backend.addFontFile(font_file, font_id);
-    }
-
-    pub fn end(self: *App) void {
-        if (self.nodes.items.len > 0) {
-            layout.run(self.nodes.items, self.window_size);
-
-            self.prev_rects.clearRetainingCapacity();
-            for (self.nodes.items) |n| {
-                self.prev_rects.put(n.id, n.rect) catch {};
-            }
-
-            self.hitTest();
-            self.measureScrolls();
-            emit.run(self.nodes.items, self.alloc, &self.cmds, self.window_size);
-        }
-        self.animating = self.animator.any_running;
-        if (self.released) self.active = 0;
-        self.backend.render(self.cmds.items);
     }
 
     /// Uses last frame hit-test so its valid before you open the node
