@@ -1,5 +1,4 @@
-.zig-cache/
 zig-out/
 zig-pkg/
-*.o
-profile.json.gz
+.zig-cache/
+test/

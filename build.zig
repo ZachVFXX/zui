@@ -4,63 +4,46 @@ pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
 
+    const sdl3 = b.dependency("sdl3", .{
+        .target = target,
+        .optimize = .fast,
+
+        // Lib options.
+        .ext_clay = false,
+        .ext_dear_imgui = false,
+        .ext_image = true,
+        .ext_mixer = true,
+        .ext_net = true,
+        .ext_shadercross = false,
+        .ext_shadercross_dxc = false,
+        .ext_ttf = true,
+        .sdl_system_include_path = std.Build.LazyPath{
+            .cwd_relative = "/home/zach/dev/emsdk/upstream/emscripten/cache/sysroot/include",
+        },
+        .c_sdl_preferred_linkage = .static,
+
+        .image_enable_bmp = true,
+        .image_enable_gif = false,
+        .image_enable_jpg = true,
+        .image_enable_lbm = false,
+        .image_enable_pcx = false,
+        .image_enable_png = true,
+        .image_enable_pnm = false,
+        .image_enable_qoi = false,
+        .image_enable_svg = true,
+        .image_enable_tga = false,
+        .image_enable_xcf = false,
+        .image_enable_xpm = false,
+        .image_enable_xv = false,
+
+        .mixer_shared = false,
+        .net_shared = false,
+    });
+
     const lib = b.addModule("zui", .{
         .root_source_file = b.path("src/root.zig"),
         .target = target,
         .optimize = optimize,
-        .strip = false,
-        .omit_frame_pointer = false,
-        // .strip = false,
-        // .unwind_tables = .async,
-        // .stack_check = true,
-        // .sanitize_c = .full,
-        // .sanitize_thread = true,
-    });
-
-    // Sdl3
-    const sdl3 = b.dependency("sdl3", .{
-        .target = target,
-        .optimize = optimize,
-
-        // Lib options.
-        .ext_image = false,
-        .ext_mixer = false,
-        .ext_net = false,
-        .ext_shadercross = false,
-        .ext_shadercross_dxc = false,
-        .ext_ttf = true,
-        // .log_message_stack_size = 1024,
-        // .main = false,
-        // .renderer_debug_text_stack_size = 1024,
-
-        // Options passed directly to https://github.com/castholm/SDL (SDL3 C Bindings):
-        .c_sdl_preferred_linkage = .static,
-        // .c_sdl_strip = false,
-        // .c_sdl_sanitize_c = .off,
-        // .c_sdl_lto = .none,
-        // .c_sdl_emscripten_pthreads = false,
-        // .c_sdl_install_build_config_h = false,
-
-        // Options if `ext_image` is enabled:
-        // .image_enable_bmp = true,
-        // .image_enable_gif = true,
-        // .image_enable_jpg = true,
-        // .image_enable_lbm = true,
-        // .image_enable_pcx = true,
-        // .image_enable_png = true,
-        // .image_enable_pnm = true,
-        // .image_enable_qoi = true,
-        // .image_enable_svg = true,
-        // .image_enable_tga = true,
-        // .image_enable_xcf = true,
-        // .image_enable_xpm = true,
-        // .image_enable_xv = true,
-        //
-        // Options if `ext_mixer` is enabled:
-        // .mixer_shared = false,
-        //
-        // Options if `ext_net` is enabled:
-        // .net_shared = false,
     });
 
     lib.addImport("sdl3", sdl3.module("sdl3"));

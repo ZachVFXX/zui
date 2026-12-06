@@ -5,8 +5,8 @@
     .minimum_zig_version = "0.16.0",
     .dependencies = .{
         .sdl3 = .{
-            .url = "git+https://codeberg.org/7Games/zig-sdl3?ref=v0.2.3#666331118c8f7d8a03ea633d79a343c34dc32b84",
-            .hash = "sdl3-0.2.3-NmT1Q1QDKgACd5t_PNSG08lcOCX25qaRYZjUmXPTVBY_",
+            .url = "git+https://codeberg.org/7Games/zig-sdl3?ref=master#51c83d2259d5a7a74dd7657efce98c825462e424",
+            .hash = "sdl3-0.2.7-NmT1Q-64NQDCnTzG42ZsH3z1bWUedSNviWGQU4EgZhQ-",
         },
     },
     .paths = .{

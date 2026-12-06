@@ -16,6 +16,7 @@ pub fn main(init: std.process.Init) !void {
     defer app.deinit();
     app.addFontFile("/home/zach/dev/zui/test/assets/NotoSans-Regular.ttf", 0);
 
+    // TODO: refactor texture to load image from sdl3.image.load
     var img_bytes: [100 * 100 * 4]u8 = undefined;
     @memset(&img_bytes, 0xFF);
     const text_id = rl.createTexture(.{
@@ -110,7 +111,7 @@ pub fn main(init: std.process.Init) !void {
                 .bg = .animate(app.palette.surface_raised, .fast),
             },
         });
-        for (0..20_000) |i| {
+        for (0..200) |i| {
             if (app.button(.idId("btn", @intCast(i)), app.fmt("Button {}", .{i}), .{})) {
                 std.log.info("Button {}", .{i});
             }

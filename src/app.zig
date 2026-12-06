@@ -37,10 +37,6 @@ pub const ScrollInfo = struct {
     }
 };
 
-pub fn hash(s: []const u8, i: u32) u32 {
-    return @truncate(std.hash.Wyhash.hash(i, s));
-}
-
 pub const App = struct {
     alloc: std.mem.Allocator,
     backend: Backend,
@@ -186,6 +182,11 @@ pub const App = struct {
     }
 
     pub fn endLayout(self: *App) void {
+        if (self.stack.items.len != 0) {
+            for (self.stack.items) |n| {
+                std.log.err("{} is not closed.", .{n});
+            }
+        }
         if (self.nodes.items.len > 0) {
             layout.run(self.nodes.items, self.window_size);
 

@@ -1,5 +1,5 @@
 const std = @import("std");
-const sdl3 = @import("sdl3");
+pub const sdl3 = @import("sdl3");
 const Backend = @import("../backend.zig");
 const FontRenderer = @import("sdl_font_renderer.zig").FontRenderer;
 
@@ -195,7 +195,6 @@ pub fn pollEvents(self: *Self, alloc: std.mem.Allocator, events: *std.ArrayList(
             },
 
             .text_input => |t| {
-                // A UTF-8 string, possibly several codepoints.
                 const view = std.unicode.Utf8View.init(t.text) catch continue;
                 var it = view.iterator();
                 while (it.nextCodepoint()) |cp| {
